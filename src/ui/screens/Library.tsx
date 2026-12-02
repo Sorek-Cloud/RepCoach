@@ -4,6 +4,7 @@ import { EQUIPMENT, MUSCLES, type Equipment, type Exercise, type ExerciseType, t
 import { useExMap } from '../hooks';
 import { navigate } from '../router';
 import { Header, Icon, Seg, Sheet, Toggle } from '../components/ui';
+import { ExerciseInfo } from '../components/ExerciseInfo';
 
 const PATTERNS: Pattern[] = ['squat', 'hinge', 'lunge', 'horizontal-push', 'horizontal-pull', 'vertical-push', 'vertical-pull', 'isolation', 'core', 'conditioning'];
 
@@ -78,6 +79,11 @@ function ExerciseForm({ initial, all, onDone }: { initial?: Exercise; all: Exerc
 
   return (
     <>
+      {initial && (
+        <div style={{ marginBottom: 16 }}>
+          <ExerciseInfo ex={initial} />
+        </div>
+      )}
       {editableCore && (
         <>
           <label className="field">

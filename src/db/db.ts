@@ -1,6 +1,15 @@
 import Dexie, { type Table } from 'dexie';
 import { buildLibrary } from '../domain/library';
 import { DEFAULT_SETTINGS, seedProgram } from '../domain/seed';
+/** One AI-trainer conversation. `messages` is the raw Messages API history, kept unchanged. */
+export interface TrainerThread {
+  id?: number;
+  createdAt: number;
+  updatedAt: number;
+  messages: unknown[];
+  cost: number;
+}
+
 import type { BodyMetric, CheckIn, Exercise, ProgramVersion, ProgressPhoto, Proposal, Session, Settings } from '../domain/types';
 
 export class RepDB extends Dexie {
@@ -13,6 +22,7 @@ export class RepDB extends Dexie {
   meta!: Table<{ key: string; value: unknown }, string>;
   bodyMetrics!: Table<BodyMetric, number>;
   photos!: Table<ProgressPhoto, number>;
+  trainerThreads!: Table<TrainerThread, number>;
 
   constructor() {
     super('repcoach');
@@ -27,6 +37,7 @@ export class RepDB extends Dexie {
       bodyMetrics: '++id, date',
       photos: '++id, date'
     });
+    this.version(2).stores({ trainerThreads: '++id, updatedAt' });
   }
 }
 

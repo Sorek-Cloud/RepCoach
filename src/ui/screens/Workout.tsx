@@ -10,6 +10,8 @@ import { Header, Icon, NumInput, Sheet } from '../components/ui';
 import { beep, doneChime, unlockAudio } from '../audio';
 import { groupItems } from './Preview';
 import { IntervalTimer } from '../components/IntervalTimer';
+import { ExerciseInfo } from '../components/ExerciseInfo';
+import { TrainerChat } from './Trainer';
 
 function useWakeLock(active: boolean) {
   useEffect(() => {
@@ -56,6 +58,8 @@ export function Workout() {
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [timerFor, setTimerFor] = useState<string | null>(null);
   const [wMenu, setWMenu] = useState(false);
+  const [guideFor, setGuideFor] = useState<string | null>(null);
+  const [trainer, setTrainer] = useState<{ input?: string } | null>(null);
   const cued = useRef<number>(-1);
   useWakeLock(!!session);
 
@@ -169,6 +173,11 @@ export function Workout() {
         onBack={() => navigate('today')}
         right={
           <>
+            {settings.trainerEnabled && (
+              <button className="icon-btn" aria-label="Ask the trainer" onClick={() => setTrainer({})}>
+                {Icon.chat}
+              </button>
+            )}
             <button className="icon-btn" aria-label="Workout options" onClick={() => setWMenu(true)}>
               {Icon.more}
             </button>
@@ -195,6 +204,7 @@ export function Workout() {
               onToggle={(i) => toggleSet(entry, i)}
               onChange={(fn) => updateEntry(entry.key, fn)}
               onMenu={() => setMenu(entry.key)}
+              onInfo={() => setGuideFor(entry.exerciseId)}
               onTimer={() => {
                 unlockAudio();
                 setTimerFor(entry.key);
@@ -282,6 +292,10 @@ export function Workout() {
               setSwapFor(menuEntry.key);
               setMenu(null);
             }}
+            onGuide={() => {
+              setGuideFor(menuEntry.exerciseId);
+              setMenu(null);
+            }}
             onNote={() => {
               setNoteFor(menuEntry.key);
               setMenu(null);
@@ -338,6 +352,45 @@ export function Workout() {
           setAdding(false);
         }}
       />
+
+      <Sheet open={!!guideFor} onClose={() => setGuideFor(null)} title={guideFor ? ex[guideFor]?.name : ''}>
+        {guideFor && ex[guideFor] && (
+          <ExerciseInfo
+            ex={ex[guideFor]}
+            onAsk={
+              settings.trainerEnabled
+                ? () => {
+                    const name = ex[guideFor].name;
+                    setGuideFor(null);
+                    setTrainer({ input: `Give me quick form cues for ${name}.` });
+                  }
+                : undefined
+            }
+          />
+        )}
+      </Sheet>
+
+      {trainer && (
+        <TrainerChat
+          overlay
+          effort="low"
+          initialInput={trainer.input}
+          context={{
+            screen: 'workout',
+            detail: (() => {
+              const c = current && session.entries.find((e) => e.key === current.key);
+              return `in workout ${session.workoutId} (${session.workoutName})${c ? `, next up: ${ex[c.exerciseId]?.name} set ${current!.set + 1}` : ''}`;
+            })()
+          }}
+          starters={[
+            { label: 'What weight for this set?', text: 'What weight and reps should I do for my next set? Check what I’ve logged today.' },
+            { label: 'Form cues', text: 'Give me 3 quick form cues for the exercise I’m on now.' },
+            { label: 'This hurts', text: 'Something hurts on this exercise. What should I do right now?' },
+            { label: 'Short on time', text: 'I’m short on time. How should I trim the rest of this workout?' }
+          ]}
+          onClose={() => setTrainer(null)}
+        />
+      )}
 
       <Sheet open={!!noteFor} onClose={() => setNoteFor(null)} title="Exercise note">
         {noteFor && <NoteEditor initial={session.entries.find((e) => e.key === noteFor)?.notes ?? ''} onSave={(t) => { updateEntry(noteFor, (e) => (e.notes = t || undefined)); setNoteFor(null); }} />}
@@ -400,6 +453,7 @@ function ExerciseCard({
   onToggle,
   onChange,
   onMenu,
+  onInfo,
   onTimer
 }: {
   entry: SessionEntry;
@@ -412,6 +466,7 @@ function ExerciseCard({
   onToggle: (i: number) => void;
   onChange: (fn: (e: SessionEntry) => void) => void;
   onMenu: () => void;
+  onInfo: () => void;
   onTimer: () => void;
 }) {
   const isInterval = ex?.type === 'interval' || !!entry.target.workSec;
@@ -424,8 +479,9 @@ function ExerciseCard({
     <div className={`ex-card ${allDone ? 'done' : ''} ${entry.skipped ? 'skipped' : ''}`}>
       <div className="ex-head">
         <div className="grow">
-          <h3>
+          <h3 className="ex-name" role="button" tabIndex={0} onClick={onInfo} aria-label={`${ex?.name ?? entry.exerciseId}: muscles and demo`}>
             {ex?.name ?? entry.exerciseId}
+            <span className="info-ico">{Icon.info}</span>
             {entry.pain && <span className="pill bad" style={{ marginLeft: 8, verticalAlign: 'middle' }}>pain</span>}
           </h3>
         </div>
@@ -537,6 +593,7 @@ function EntryMenu({
   entry,
   ex,
   onSwap,
+  onGuide,
   onNote,
   update,
   move,
@@ -546,6 +603,7 @@ function EntryMenu({
   entry: SessionEntry;
   ex: Exercise | undefined;
   onSwap: () => void;
+  onGuide: () => void;
   onNote: () => void;
   update: (fn: (e: SessionEntry) => void) => void;
   move: (dir: number) => void;
@@ -554,6 +612,9 @@ function EntryMenu({
 }) {
   return (
     <div className="list" style={{ marginBottom: 0 }}>
+      <button className="list-item" onClick={onGuide}>
+        <span className="grow">Exercise guide (muscles & demo)</span>
+      </button>
       <button className="list-item" onClick={onSwap}>
         <span className="grow">Swap exercise (today only)</span>
       </button>

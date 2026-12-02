@@ -17,6 +17,7 @@ import { Program, WorkoutEditor } from './screens/Program';
 import { Library } from './screens/Library';
 import { SettingsScreen } from './screens/Settings';
 import { More } from './screens/More';
+import { TrainerScreen } from './screens/Trainer';
 
 const TABS = [
   { id: 'today', label: 'Today', icon: Icon.today },
@@ -33,6 +34,7 @@ const TAB_OF: Record<string, string> = {
   session: 'history',
   coach: 'coach',
   checkin: 'coach',
+  trainer: 'coach',
   versions: 'coach',
   progress: 'progress',
   exercise: 'progress',
@@ -103,6 +105,9 @@ export function App() {
       break;
     case 'more':
       screen = <More />;
+      break;
+    case 'trainer':
+      screen = <TrainerScreen mode={r1} arg={r2} />;
       break;
     default:
       screen = <Today />;

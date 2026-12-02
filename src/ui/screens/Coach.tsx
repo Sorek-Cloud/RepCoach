@@ -19,7 +19,8 @@ const KIND_LABEL: Record<string, string> = {
   skip: 'Skipped',
   balance: 'Balance',
   schedule: 'Schedule',
-  equipment: 'Equipment'
+  equipment: 'Equipment',
+  trainer: 'Trainer'
 };
 
 export function Coach() {
@@ -34,7 +35,7 @@ export function Coach() {
   if (!pending || !version || !ex) return null;
 
   // Big structural proposals first.
-  const order = ['block', 'deload', 'endDeload', 'schedule', 'pain', 'equipment', 'skip', 'plateau', 'struggle', 'increase', 'balance'];
+  const order = ['trainer', 'block', 'deload', 'endDeload', 'schedule', 'pain', 'equipment', 'skip', 'plateau', 'struggle', 'increase', 'balance'];
   const sorted = [...pending].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 
   return (
@@ -62,7 +63,32 @@ export function Coach() {
         {settings.coachTiming === 'afterWorkout' ? 'It checks after every workout.' : 'It checks at your weekly check-in.'}
       </p>
 
+      {settings.trainerEnabled ? (
+        <div className="card trainer-card">
+          <div className="row" style={{ gap: 10, marginBottom: 10 }}>
+            <span style={{ color: 'var(--accent)' }}>{Icon.chat}</span>
+            <div className="grow">
+              <div style={{ fontWeight: 700 }}>Your AI trainer</div>
+              <div className="small muted">Questions, form, pain, goals. Changes still need your OK.</div>
+            </div>
+          </div>
+          <div className="btn-row">
+            <button className="btn primary sm" onClick={() => navigate('trainer')}>
+              Chat
+            </button>
+            <button className="btn sm" onClick={() => navigate('trainer/review')}>
+              Weekly review
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="btn-row" style={{ marginBottom: 12 }}>
+        {!settings.trainerEnabled && (
+          <button className="btn sm" onClick={() => navigate('trainer')}>
+            AI trainer
+          </button>
+        )}
         <button className="btn sm" onClick={() => navigate('checkin')}>
           Weekly check-in
         </button>

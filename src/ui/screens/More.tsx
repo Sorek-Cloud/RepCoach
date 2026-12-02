@@ -13,6 +13,7 @@ export function More() {
     ['program', 'Program & schedule', 'Edit workouts, rotation and weekly schedule'],
     ['versions', 'Program history', 'Every version, with rollback'],
     ['library', 'Exercise library', 'Alternatives, custom exercises, dislikes'],
+    ['trainer', 'AI trainer', 'Chat, workout coaching, weekly review'],
     ['checkin', 'Weekly check-in', 'Tell the coach how you’re doing'],
     ['settings', 'Settings & backup', 'Units, coach rules, export/import']
   ];

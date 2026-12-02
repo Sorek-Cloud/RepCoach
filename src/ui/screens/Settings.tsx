@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { getApiKey, setApiKey, testApiKey } from '../../ai/trainer';
 import { db } from '../../db/db';
 import { download, exportCSV, exportJSON, generateFakeData, importJSON, resetAll } from '../../db/actions';
 import type { Goal, Settings } from '../../domain/types';
@@ -139,6 +141,9 @@ export function SettingsScreen() {
         </Row>
       </div>
 
+      <div className="section-title">AI trainer</div>
+      <TrainerSettings enabled={!!s.trainerEnabled} onToggle={(v) => set({ trainerEnabled: v })} show={show} />
+
       <div className="section-title">Backup</div>
       <p className="small muted" style={{ marginTop: 0 }}>
         Your data lives only on this phone. Export a backup regularly (save it to Files or iCloud Drive).
@@ -230,6 +235,99 @@ export function SettingsScreen() {
         </>
       )}
       {toast}
+    </>
+  );
+}
+
+function TrainerSettings({ enabled, onToggle, show }: { enabled: boolean; onToggle: (v: boolean) => void; show: (m: string) => void }) {
+  const [key, setKey] = useState(getApiKey());
+  const [draft, setDraft] = useState('');
+  const [testing, setTesting] = useState(false);
+  const spend = useLiveQuery(async () => ((await db.meta.get('trainerSpend'))?.value as number | undefined) ?? 0, []);
+  return (
+    <>
+      <p className="small muted" style={{ marginTop: 0 }}>
+        An optional AI coach (Claude Opus 5.5, by Anthropic) that reads your logs, answers questions, coaches you during workouts and reviews your week. It can only <b style={{ color: 'var(--text)' }}>suggest</b>{' '}
+        program changes; they wait in the Coach tab for your approval.
+      </p>
+      <p className="small muted">
+        <b style={{ color: 'var(--text)' }}>Privacy:</b> nothing is sent unless you use the trainer. When you do, your program, workout logs, body stats and goals go from this phone to Anthropic to
+        write the reply. Your API key is stored only on this phone and isn’t included in backups.
+      </p>
+      <div className="list">
+        <Row label="Use AI trainer" hint={key ? undefined : 'Add an API key below first'}>
+          <Toggle on={enabled} onChange={(v) => (v && !getApiKey() ? show('Add your API key first') : onToggle(v))} />
+        </Row>
+        <div className="list-item" style={{ display: 'block' }}>
+          <div style={{ marginBottom: 6 }}>Anthropic API key</div>
+          {key ? (
+            <div className="row between">
+              <span className="small muted">Saved on this phone (…{key.slice(-4)})</span>
+              <div className="row" style={{ gap: 6 }}>
+                <button
+                  className="btn sm"
+                  disabled={testing}
+                  onClick={async () => {
+                    setTesting(true);
+                    try {
+                      show(await testApiKey());
+                    } catch (e) {
+                      show(e instanceof Error ? e.message : String(e));
+                    } finally {
+                      setTesting(false);
+                    }
+                  }}
+                >
+                  {testing ? 'Testing…' : 'Test'}
+                </button>
+                <button
+                  className="btn sm danger"
+                  onClick={() => {
+                    if (!confirm('Remove the API key from this phone? The trainer will turn off.')) return;
+                    setApiKey('');
+                    setKey('');
+                    onToggle(false);
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="row" style={{ gap: 6 }}>
+              <input
+                className="input grow"
+                type="password"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                placeholder="sk-ant-…"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <button
+                className="btn primary sm"
+                disabled={!draft.trim()}
+                onClick={() => {
+                  setApiKey(draft.trim());
+                  setKey(draft.trim());
+                  setDraft('');
+                  onToggle(true);
+                  show('Key saved. Trainer is on.');
+                }}
+              >
+                Save
+              </button>
+            </div>
+          )}
+          <div className="tiny muted" style={{ marginTop: 8 }}>
+            Create one at console.anthropic.com → API Keys. API use is billed by Anthropic, separately from any Claude subscription: usually a few cents per question, more for weekly reviews.
+          </div>
+        </div>
+        <Row label="Spent so far (estimate)">
+          <span className="small">${(spend ?? 0).toFixed(2)}</span>
+        </Row>
+      </div>
     </>
   );
 }

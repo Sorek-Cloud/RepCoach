@@ -20,7 +20,8 @@ import {
 import { MUSCLES } from '../../domain/types';
 import { useActiveVersion, useDoneSessions, useExMap, useSettings } from '../hooks';
 import { navigate } from '../router';
-import { Empty, Header, Icon, Seg, fmtDate } from '../components/ui';
+import { Empty, Header, Icon, Seg, Sheet, fmtDate } from '../components/ui';
+import { ExerciseInfo } from '../components/ExerciseInfo';
 import { LineChart } from '../components/LineChart';
 
 export function Progress() {
@@ -145,6 +146,7 @@ export function ExerciseDetail({ id }: { id: string }) {
   const settings = useSettings();
   const versions = useLiveQuery(() => db.versions.toArray(), []);
   const [metric, setMetric] = useState<'e1rm' | 'top' | 'volume' | 'reps'>('e1rm');
+  const [guide, setGuide] = useState(false);
   if (!sessions || !ex || !versions) return null;
   const e = ex[id];
   const hist = exerciseHistory(sessions, id);
@@ -165,6 +167,14 @@ export function ExerciseDetail({ id }: { id: string }) {
   return (
     <>
       <Header title={e?.name ?? id} sub={e ? `${e.primary.join(', ')} · ${e.equipment.join(', ')}` : ''} onBack />
+      {e && (
+        <button className="btn sm" style={{ marginBottom: 12 }} onClick={() => setGuide(true)}>
+          {Icon.info} Muscles & demo
+        </button>
+      )}
+      <Sheet open={guide} onClose={() => setGuide(false)} title={e?.name}>
+        {e && <ExerciseInfo ex={e} />}
+      </Sheet>
       {isWeight ? (
         <div className="stats">
           <div className="stat">

@@ -225,7 +225,8 @@ export type ProposalKind =
   | 'skip'
   | 'balance'
   | 'schedule'
-  | 'equipment';
+  | 'equipment'
+  | 'trainer';
 
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected' | 'snoozed' | 'superseded';
 
@@ -270,6 +271,12 @@ export interface Settings {
   scheduleMode: 'rotation' | 'weekly';
   schedule: Record<number, string | null>;
   devUnlocked?: boolean;
+  /** Body-weight goal, in the same unit as `unit`. */
+  goalWeight?: number;
+  /** Optional target date for the body-weight goal. */
+  goalDate?: number;
+  /** Opt-in AI trainer (sends data to Anthropic when used). Off by default. */
+  trainerEnabled?: boolean;
 }
 
 export interface BodyMetric {

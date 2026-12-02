@@ -1,17 +1,22 @@
 # RepCoach: notes for Claude
 
-A personal workout tracker that replaces the user's Trainerize app. It is for one person only: no accounts, no backend, no social features. It runs as a PWA installed to the iPhone home screen, and all data stays on the device.
+A personal workout tracker that replaces the user's Trainerize app. It is for one person only: no accounts, no backend, no social features. It runs as a PWA installed to the iPhone home screen, and all data stays on the device (the only exception is the opt-in AI trainer, below).
 
 ## Status
-- v1.0.0 is complete. `npm test` passes all 34 tests, `npm run build` is clean, and the whole UI flow was checked in headless Chromium at 390×844.
-- **Not yet done:** deploying it to the user's iPhone. Plan: push to a public GitHub repo (`<user>/repcoach`) on branch `main`. `.github/workflows/deploy.yml` then tests, builds and deploys to GitHub Pages. The repo needs Settings → Pages → Source: **GitHub Actions**. After that the user opens the Pages URL in Safari → Share → Add to Home Screen.
+- v1.1.0: `npm test` passes all 42 tests (34 coach + 8 trainer), `npm run build` is clean, and the UI was checked in a browser at 390×844.
+- Deployed: pushing to `main` runs `.github/workflows/deploy.yml` (test, build, deploy to GitHub Pages, source = GitHub Actions). The user installs it from Safari → Share → Add to Home Screen.
+- v1.1 added the opt-in AI trainer and exercise examples (muscle diagram + demo video link). The trainer has not been tried against the live API from the app yet; it needs the user's own key.
 - It has not been tested on a real iPhone yet. Things to check there: WebAudio beeps (muted by the silent switch), Screen Wake Lock, file export via `<a download>`, and the photo picker.
 
 ## Decisions the user made (don't relitigate)
 - Platform is a PWA, not native. **Apple Health sync is explicitly not needed.**
 - The coach must **never change the program without explicit approval**. Every change is a Proposal the user can Accept, Edit, Snooze (1 week) or Reject.
 - Rejected proposals aren't suggested again within `rejectCooldownDays` (default 28) unless the data changes by 10% or more. Rejecting with reason "dislike" or "equipment" marks the suggested exercise as disliked or unavailable, and it is never suggested again.
-- The coach is rule-based and runs on the device. There are no AI API calls.
+- The rule-based coach runs on the device and is always on.
+- **AI trainer (opt-in, off by default).** The user chose an AI trainer using their own Anthropic API key (stored only in this device's `localStorage`, never in backups). Data goes to Anthropic only when the user sends the trainer a message. It runs on `claude-opus-5-5`, called straight from the browser (`dangerouslyAllowBrowser`). It must be expert in training *and* physical therapy, with red flags that send the user to an in-person clinician.
+- The trainer can only **propose** program changes (`propose_program_change` creates a pending `kind: 'trainer'` Proposal in the Coach tab). It never edits the program.
+- Exercise examples are a muscle diagram plus a "Watch a demo" YouTube search link. The user did not want written form guides (the trainer can give form cues on request).
+- The trainer can see the user's current body weight and weight goal (`Settings.goalWeight`/`goalDate`, set in More → Body).
 
 ## The user's program (seeded as Block 1, rotation A→B→C→D, 60s rest unless noted)
 - **A, Legs & Core:** Back Squat 3×12–15; DB Walking Lunge 3×12–15/leg; Seated Leg Press 3×12; Leg Extension 3×12–15/leg; DB Calf Raise 3×20; Ab Wheel 3×12–15; DB Goblet Squat to Press 4×30s on/30s off
@@ -28,8 +33,11 @@ A personal workout tracker that replaces the user's Trainerize app. It is for on
   - `calc.ts`: e1RM (Epley), volume, records and PR detection, streaks.
   - `library.ts`: about 120 exercises plus FAMILIES (mutual alternatives) and PAIN_MAP.
   - `seed.ts`: the program above plus DEFAULT_SETTINGS. `fakeHistory.ts`: a deterministic 12-week generator for the dev preview.
+- `src/domain/trainer.ts` (pure): the trainer's data lookups (`programSummary`, `sessionsSummary`, `exerciseHistorySummary`, `bodySummary`, `searchExercises`, `activeWorkoutSummary`), `buildTrainerProposal` (validates and converts the trainer's changes into a Proposal), `sanitizeAssistantContent` (fallback-block echo rule), `estimateCost`, `demoVideoUrl`. Tests in `src/domain/trainer.test.ts`.
+- `src/ai/trainer.ts`: system prompt, tools, the manual tool loop (`sendToTrainer`, streaming via `client.beta.messages.stream` with server-side `fallbacks: 'default'`), threads and the API key. The SDK (`@anthropic-ai/sdk`, pinned exact) is lazy-loaded. The system prompt and tool list must stay byte-stable within a thread; per-turn context goes in the user message as `<app_context>`. Threads (`trainerThreads` table, Dexie v2) keep the raw API history unchanged (never strip or edit earlier thinking blocks); a new thread starts after 12 h idle or on "New chat".
 - `src/db/db.ts` holds the Dexie schema and `ensureSeeded`. The active version is `meta.activeVersion`, and every change adds a new version (`saveNewVersion`).
 - `src/db/actions.ts` holds the coach actions (`runCoachNow`, `acceptProposal`, `rejectProposal`, `snoozeProposal`, `saveCheckIn`), sessions (`startSession`, `makeEntry`, `finishSession`, which computes PRs and runs the coach when `coachTiming === 'afterWorkout'`), backup (JSON with photos as data URLs, plus CSV), and the dev tools.
+- `src/ui/screens/Trainer.tsx`: `TrainerChat` (page and full-screen overlay; the workout uses the overlay so its rest timer keeps running) and the `#/trainer[/review|/briefing/<id>|/recap/<sessionId>]` route. `src/ui/components/ExerciseInfo.tsx`: `MuscleMap` SVG + demo link, shown from the workout (tap an exercise name), Library and Progress.
 - `src/ui/screens/` contains Today, Preview, Workout (live logging, rest timer, supersets, PR toast, wake lock), Finish, History/SessionDetail, Coach (proposal cards with options, per-change checkboxes for blocks, edit, side-by-side compare, reject reasons), CheckIn, ProgramHistory (rollback), Progress/ExerciseDetail, Body, Program/WorkoutEditor, Library, Settings and More.
 - Hidden dev options: Settings → tap "RepCoach" 5× to get "Generate 12 weeks of fake history" and "Reset all data".
 

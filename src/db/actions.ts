@@ -204,7 +204,8 @@ export async function exportJSON(): Promise<string> {
     settings: await db.settings.toArray(),
     meta: await db.meta.toArray(),
     bodyMetrics: await db.bodyMetrics.toArray(),
-    photos: await Promise.all(photos.map(async (p) => ({ ...p, blob: await blobToDataUrl(p.blob) })))
+    photos: await Promise.all(photos.map(async (p) => ({ ...p, blob: await blobToDataUrl(p.blob) }))),
+    trainerThreads: await db.trainerThreads.toArray()
   };
   return JSON.stringify(data);
 }
@@ -213,8 +214,9 @@ export async function importJSON(text: string): Promise<void> {
   const d = JSON.parse(text);
   if (d.app !== 'RepCoach') throw new Error('This file is not a RepCoach backup.');
   const photos = await Promise.all((d.photos ?? []).map(async (p: { blob: string }) => ({ ...p, blob: await dataUrlToBlob(p.blob) })));
-  await db.transaction('rw', [db.exercises, db.versions, db.sessions, db.proposals, db.checkins, db.settings, db.meta, db.bodyMetrics, db.photos], async () => {
-    await Promise.all([db.exercises, db.versions, db.sessions, db.proposals, db.checkins, db.settings, db.meta, db.bodyMetrics, db.photos].map((t) => t.clear()));
+  const tables = [db.exercises, db.versions, db.sessions, db.proposals, db.checkins, db.settings, db.meta, db.bodyMetrics, db.photos, db.trainerThreads];
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(tables.map((t) => t.clear()));
     await db.exercises.bulkPut(d.exercises);
     await db.versions.bulkPut(d.versions);
     await db.sessions.bulkPut(d.sessions);
@@ -224,6 +226,7 @@ export async function importJSON(text: string): Promise<void> {
     await db.meta.bulkPut(d.meta);
     await db.bodyMetrics.bulkPut(d.bodyMetrics ?? []);
     await db.photos.bulkPut(photos);
+    await db.trainerThreads.bulkPut(d.trainerThreads ?? []);
   });
 }
 

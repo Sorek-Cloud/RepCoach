@@ -52,6 +52,7 @@ export function Body() {
   const photos = useLiveQuery(() => db.photos.orderBy('date').reverse().toArray(), []);
   const [tab, setTab] = useState<'stats' | 'photos'>('stats');
   const [logging, setLogging] = useState(false);
+  const [goalOpen, setGoalOpen] = useState(false);
   const [chart, setChart] = useState<string>('weight');
   const [pose, setPose] = useState<ProgressPhoto['pose']>('front');
   const [sel, setSel] = useState<number[]>([]);
@@ -86,6 +87,36 @@ export function Body() {
           <button className="btn primary block" style={{ margin: '12px 0' }} onClick={() => setLogging(true)}>
             Log measurements
           </button>
+          {(() => {
+            const w = latestOf('weight')?.weight;
+            const g = settings.goalWeight;
+            const toGo = g !== undefined && w !== undefined ? g - w : undefined;
+            return (
+              <button className="card row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setGoalOpen(true)}>
+                <div className="grow">
+                  <div className="tiny muted">WEIGHT GOAL</div>
+                  {g === undefined ? (
+                    <div style={{ fontWeight: 700 }}>Set a goal weight</div>
+                  ) : (
+                    <>
+                      <div style={{ fontWeight: 700 }}>
+                        {g} {settings.unit}
+                        {settings.goalDate ? ` by ${fmtDate(settings.goalDate, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
+                      </div>
+                      {toGo !== undefined && (
+                        <div className="small muted">
+                          {Math.abs(toGo) < 0.1 ? 'Reached 🎉' : `${Math.abs(toGo).toFixed(1)} ${settings.unit} to ${toGo < 0 ? 'lose' : 'gain'}`}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+                <span className="small" style={{ color: 'var(--accent)' }}>
+                  {g === undefined ? 'Set' : 'Edit'}
+                </span>
+              </button>
+            );
+          })()}
           <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
             {keys
               .filter((k) => firstOf(k))
@@ -207,6 +238,9 @@ export function Body() {
           </Sheet>
         </>
       )}
+      <Sheet open={goalOpen} onClose={() => setGoalOpen(false)} title="Weight goal">
+        {goalOpen && <GoalEditor unit={settings.unit} weight={settings.goalWeight} date={settings.goalDate} onDone={() => setGoalOpen(false)} />}
+      </Sheet>
       <Sheet open={logging} onClose={() => setLogging(false)} title="Log measurements">
         <LogForm
           unit={settings.unit}
@@ -260,6 +294,47 @@ function LogForm({ unit, lengthUnit, onSave }: { unit: string; lengthUnit: strin
       >
         Save
       </button>
+    </>
+  );
+}
+
+function GoalEditor({ unit, weight, date, onDone }: { unit: string; weight?: number; date?: number; onDone: () => void }) {
+  const [w, setW] = useState<number | undefined>(weight);
+  const [d, setD] = useState(date ? new Date(date).toISOString().slice(0, 10) : '');
+  return (
+    <>
+      <label className="field">
+        <span>Goal body weight</span>
+        <NumInput decimal value={w} onChange={setW} unit={unit} className="input" />
+      </label>
+      <label className="field">
+        <span>Target date (optional)</span>
+        <input className="input" type="date" value={d} onChange={(e) => setD(e.target.value)} />
+      </label>
+      <p className="small muted">The coach and AI trainer use this to pace your progress and advice.</p>
+      <div className="btn-row">
+        {weight !== undefined && (
+          <button
+            className="btn"
+            onClick={async () => {
+              await db.settings.update('main', { goalWeight: undefined, goalDate: undefined });
+              onDone();
+            }}
+          >
+            Clear
+          </button>
+        )}
+        <button
+          className="btn primary grow"
+          disabled={w === undefined || w <= 0}
+          onClick={async () => {
+            await db.settings.update('main', { goalWeight: w, goalDate: d ? new Date(d + 'T12:00:00').getTime() : undefined });
+            onDone();
+          }}
+        >
+          Save
+        </button>
+      </div>
     </>
   );
 }

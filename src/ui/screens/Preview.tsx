@@ -4,7 +4,7 @@ import type { TemplateItem } from '../../domain/types';
 import { startSession } from '../../db/actions';
 import { useActiveSession, useActiveVersion, useDoneSessions, useExMap, useSettings } from '../hooks';
 import { navigate } from '../router';
-import { Header } from '../components/ui';
+import { Header, Icon } from '../components/ui';
 import { unlockAudio } from '../audio';
 
 /** Group consecutive superset items together. */
@@ -69,6 +69,11 @@ export function Preview({ workoutId }: { workoutId: string }) {
             {row(g[0])}
           </div>
         )
+      )}
+      {settings.trainerEnabled && (
+        <button className="btn block" style={{ marginTop: 4 }} onClick={() => navigate(`trainer/briefing/${w.id}`)}>
+          {Icon.chat} Trainer briefing
+        </button>
       )}
       <div className="sticky-cta">
         <button className="btn primary big" onClick={start}>

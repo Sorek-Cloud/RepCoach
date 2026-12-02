@@ -137,6 +137,12 @@ export function Finish({ sessionId }: { sessionId: number }) {
 
       {done && session.rpe && <div className="small muted">Effort: {session.rpe}/10</div>}
 
+      {done && settings.trainerEnabled && (
+        <button className="btn block" style={{ marginTop: 12 }} onClick={() => navigate(`trainer/recap/${session.id}`)}>
+          {Icon.chat} Get a trainer recap
+        </button>
+      )}
+
       <div className="sticky-cta">
         {done ? (
           <button className="btn primary big" onClick={() => navigate('today', true)}>
